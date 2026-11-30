@@ -468,6 +468,8 @@ table.sum{border-collapse:collapse;font-size:var(--fs-sm);width:100%;background:
 .wempty li{font-size:var(--fs-sm);background:var(--c-primary-50);border-radius:999px;padding:3px 10px}
 .wempty li.unc{background:#fff4e5}.wempty li.unc i{font-style:normal;font-size:var(--fs-xs);color:#a15c00;margin-left:4px}
 
+details.grp:not([open]){content-visibility:auto;contain-intrinsic-size:auto 72px}
+
 .leaflet-pane,
 .leaflet-tile,
 .leaflet-marker-icon,
@@ -1085,28 +1087,30 @@ function scrollToTop(){var y=window.scrollY||document.documentElement.scrollTop|
  d.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a.mpl');if(!a)return;e.preventDefault();
   var tp=$('maptpl');if(tp)window.open(tp.href+encodeURIComponent(a.getAttribute('data-q')||''),'_blank','noopener');});
  var fab=$('fab');
- if(fab){var fabUp=function(){fab.hidden=window.scrollY<window.innerHeight*1;};
-  window.addEventListener('scroll',fabUp,{passive:true});fabUp();
+ function onScroll(fn){var ticking=false;return function(){if(!ticking){ticking=true;requestAnimationFrame(function(){ticking=false;fn();});}};}
+ if(fab){var fabOn=false;
+  var fabUp=function(){var on=window.scrollY>=window.innerHeight*1;if(on!==fabOn){fabOn=on;fab.hidden=!on;}};
+  window.addEventListener('scroll',onScroll(fabUp),{passive:true});fabUp();
   fab.addEventListener('click',function(){scrollToTop();});}
  d.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a.gup');if(!a||e.defaultPrevented)return;e.preventDefault();scrollToTop();});
  Array.prototype.forEach.call(d.querySelectorAll('details.grp>.gbody'),function(b){
   for(var i=0;i<b.children.length;i++)if(b.children[i].classList.contains('gfoot'))return;
   var f=d.createElement('div'),a=d.createElement('a');f.className='gfoot';a.className='gup';a.href='#top';
   a.setAttribute('aria-label','回到頁面頂端');a.textContent='↑ 回頂端';f.appendChild(a);b.appendChild(f);});
- var tb=d.querySelector('.toolbar');
+ var tb=d.querySelector('.toolbar'),tbTop=0,tbRaised=false;
  function measure(){
   var h=0,bars=[d.querySelector('.appbar'),d.querySelector('.topnav')];
   bars.forEach(function(b){if(b&&getComputedStyle(b).display!=='none')h=Math.max(h,b.offsetHeight);});
-  if(tb)h+=tb.offsetHeight;
+  if(tb){h+=tb.offsetHeight;tbTop=parseFloat(getComputedStyle(tb).top)||0;}
   d.documentElement.style.setProperty('--sticky-top',h+'px');
  }
  measure();window.addEventListener('resize',measure);window.addEventListener('load',measure);
- if(tb){window.addEventListener('scroll',function(){tb.classList.toggle('raised',tb.getBoundingClientRect().top<=parseFloat(getComputedStyle(tb).top)+0.5&&window.scrollY>0);},{passive:true});}
+ if(tb){window.addEventListener('scroll',onScroll(function(){var on=tb.getBoundingClientRect().top<=tbTop+0.5&&window.scrollY>0;if(on!==tbRaised){tbRaised=on;tb.classList.toggle('raised',on);}}),{passive:true});}
  if(window.innerWidth>=1024){Array.prototype.forEach.call(d.querySelectorAll('details.chartbox,details.today'),function(x){x.open=true;});}
 
 })();
 </script>
-<script id="leaflet-lib">/*! Leaflet 1.9.4（內嵌；修改：VML／SVG 識別字的寫法、移除 leafletjs.com 連結，功能不變）
+<script type="text/plain" id="leaflet-src">/*! Leaflet 1.9.4（內嵌；修改：VML／SVG 識別字的寫法、移除 leafletjs.com 連結，功能不變）
 BSD 2-Clause License
 
 Copyright (c) 2010-2023, Volodymyr Agafonkin
@@ -1366,7 +1370,16 @@ window.FM=(function(){
 <script>
 window.SITEMAP=(function(){
  var FM=window.FM,d=document,box=d.getElementById('fmap');
- if(!FM||!window.L||!box)return null;
+ if(!FM||!box)return null;
+ function loadL(){
+  if(window.L)return true;
+  var raw=d.getElementById('leaflet-src');if(!raw)return false;
+  if(!raw.getAttribute('data-ok')){
+   var s=d.createElement('script');s.id='leaflet-lib';s.text=raw.textContent;raw.setAttribute('data-ok','1');
+   d.body.appendChild(s);
+  }
+  return !!window.L;
+ }
  var cfg=window.MAPCFG||{},LB=cfg.labels||{},map=null,layer=null,dirty=true,cur=[],errShown=false;
  var COL={A:'#1B7A43',B:'#9A5B00',C:'#5B6474'};
  var small=window.innerWidth<760,R=small?9:7;
@@ -1454,7 +1467,7 @@ window.SITEMAP=(function(){
   var gl=d.getElementById('mapgolist');if(gl)gl.hidden=!noc;
   if(fit!==false&&cur.length){map.fitBounds(L.latLngBounds(cur.map(function(x){return x.base;})),{padding:[28,28],maxZoom:17});spread();}
  }
- function show(){var first=!map;if(first)init();map.invalidateSize();if(dirty||first)rebuild(true);}
+ function show(){if(!loadL())return;var first=!map;if(first)init();map.invalidateSize();if(dirty||first)rebuild(true);}
  function refresh(){if(!map||FM.mode()!=='map'){dirty=true;return;}rebuild(true);}
  return {show:show,refresh:refresh,count:function(){return layer?layer.getLayers().length:0;},map:function(){return map;},markers:function(){return cur;}};
 })();
